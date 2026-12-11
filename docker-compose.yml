@@ -1,0 +1,41 @@
+services:
+  mongodb:
+    image: mongo:8
+    container_name: shopsphere-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: shopsphere_products
+    ports:
+      - "27017:27017"
+    volumes:
+      - shopsphere-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  product-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shopsphere-product-service
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      MONGODB_URI: mongodb://mongodb:27017/shopsphere_products
+      APP_LOG_LEVEL: INFO
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "java -cp /app/app.jar org.springframework.boot.loader.launch.JarLauncher --help >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  shopsphere-mongo-data:
